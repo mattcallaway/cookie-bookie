@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:cookie_bookie/theme/color_tokens.dart';
+import 'package:cookie_bookie/shared/state/user_state.dart';
 import 'package:cookie_bookie/theme/type_tokens.dart';
 import 'package:cookie_bookie/features/groups/repositories/group_repository.dart';
 import 'package:cookie_bookie/shared/widgets/primary_button.dart';
@@ -19,9 +20,14 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
   void _create() {
     if (_nameController.text.trim().isEmpty) return;
     
+    final userState = context.read<UserState>();
+    if (userState.currentUser == null) return;
+
     context.read<GroupRepository>().createGroup(
       _nameController.text.trim(),
       _descController.text.trim(),
+      userState.currentUser!.uid,
+      userState.displayName ?? 'Chef',
     );
     Navigator.pop(context); // Go back to list, ideally go to detail
   }
@@ -67,7 +73,7 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
              
              const Spacer(),
              PrimaryButton(
-               text: "Create Check-in",
+               label: "Create Check-in",
                onPressed: _create,
              )
           ],

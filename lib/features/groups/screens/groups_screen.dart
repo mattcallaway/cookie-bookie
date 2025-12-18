@@ -7,6 +7,7 @@ import 'package:cookie_bookie/features/groups/screens/create_group_screen.dart';
 import 'package:cookie_bookie/features/groups/screens/group_detail_screen.dart';
 import 'package:cookie_bookie/shared/widgets/primary_button.dart';
 import 'package:cookie_bookie/shared/widgets/secondary_button.dart';
+import 'package:cookie_bookie/shared/state/user_state.dart';
 
 class GroupsScreen extends StatelessWidget {
   const GroupsScreen({super.key});
@@ -41,7 +42,7 @@ class GroupsScreen extends StatelessWidget {
             const SizedBox(height: 32),
             _buildSection("Discover / Join", false),
             SecondaryButton(
-              text: "Join with code",
+              label: "Join with code",
               onPressed: () => _showJoinDialog(context),
             )
           ],
@@ -125,7 +126,7 @@ class GroupsScreen extends StatelessWidget {
           ),
            const SizedBox(height: 24),
            PrimaryButton(
-             text: "Create a group",
+             label: "Create a group",
              onPressed: () {
                Navigator.push(
                  context,
@@ -153,8 +154,10 @@ class GroupsScreen extends StatelessWidget {
           subtitle: const Text("Invited by Alex"),
           trailing: TextButton(
             onPressed: () {
-               // Stub accept
-               context.read<GroupRepository>().joinGroup("COOKIE");
+               final userState = context.read<UserState>();
+               if (userState.currentUser != null) {
+                 context.read<GroupRepository>().joinGroup("COOKIE", userState.currentUser!.uid, userState.displayName ?? 'Chef');
+               }
             }, 
             child: const Text("Join")
           ),
@@ -176,7 +179,10 @@ class GroupsScreen extends StatelessWidget {
           TextButton(onPressed: () => Navigator.pop(context), child: const Text("Cancel")),
           TextButton(
             onPressed: () {
-               context.read<GroupRepository>().joinGroup(controller.text);
+               final userState = context.read<UserState>();
+               if (userState.currentUser != null) {
+                  context.read<GroupRepository>().joinGroup(controller.text, userState.currentUser!.uid, userState.displayName ?? 'Chef');
+               }
                Navigator.pop(context);
             },
             child: const Text("Join"),

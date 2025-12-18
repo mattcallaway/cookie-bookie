@@ -22,8 +22,9 @@ class KitchenCredLedgerEntry {
     required this.userId,
     required this.reason,
     required this.amount,
+    DateTime? createdAt,
   }) : id = id ?? const Uuid().v4(),
-       createdAt = DateTime.now();
+       createdAt = createdAt ?? DateTime.now();
        
   static int getAmountFor(KitchenCredReason reason) {
     switch (reason) {

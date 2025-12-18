@@ -42,22 +42,24 @@ class UserState extends ChangeNotifier {
     });
   }
 
-  Future<void> completeOnboarding(Map<String, dynamic> avatar, String? pronouns) async {
+  Future<void> completeOnboarding() async {
     if (_user == null) return;
     
     await _firestore.collection('users').doc(_user!.uid).set({
-      'avatarConfig': avatar,
-      'pronouns': pronouns,
       'onboardingCompleted': true,
       'createdAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
   }
 
+  Future<void> setAvatarConfig(Map<String, dynamic> config) async {
+      await updateAvatar(config);
+  }
+
   Future<void> updateAvatar(Map<String, dynamic> avatar) async {
      if (_user == null) return;
-     await _firestore.collection('users').doc(_user!.uid).update({
+     await _firestore.collection('users').doc(_user!.uid).set({
        'avatarConfig': avatar
-     });
+     }, SetOptions(merge: true));
   }
   
   Future<void> setIdentity({String? pronouns}) async {

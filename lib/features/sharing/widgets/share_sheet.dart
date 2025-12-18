@@ -83,13 +83,12 @@ class _ShareSheetState extends State<ShareSheet> {
           
           const SizedBox(height: 24),
           PrimaryButton(
-            text: "Share",
+            label: "Share",
             onPressed: _selectedTargets.isEmpty ? null : () {
                final repo = context.read<ShareRepository>();
                for (final targetId in _selectedTargets) {
                  repo.shareRecipe(
                    recipeId: widget.recipeId, 
-                   sharedBy: 'me', // Stub
                    targetType: ShareTargetType.group, 
                    targetId: targetId, 
                    role: _selectedRole,

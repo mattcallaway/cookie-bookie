@@ -17,6 +17,7 @@ class FeedbackEvent {
     required this.targetType,
     required this.targetId,
     required this.actorUserId,
+    DateTime? createdAt,
   }) : id = id ?? const Uuid().v4(),
-       createdAt = DateTime.now();
+       createdAt = createdAt ?? DateTime.now();
 }

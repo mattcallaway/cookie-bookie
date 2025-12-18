@@ -60,7 +60,7 @@ class FeedbackRepository extends ChangeNotifier {
         
         // Award points to AUTHOR
         // Note: Client-side logic for MVP, insecure but functional.
-        await _credRepo.addEntry(userId: targetAuthorId, reason: KitchenCredReason.helpfulNote);
+        await _credRepo.addEntry(userId: targetAuthorId, reason: KitchenCredReason.noteHelpful);
      }
   }
 

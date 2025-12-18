@@ -71,6 +71,7 @@ class ShareRepository extends ChangeNotifier {
       targetType: ShareTargetType.values[data['targetType'] ?? 0],
       targetId: data['targetId'],
       role: ShareRole.values[data['role'] ?? 0],
+      sharedBy: data['sharedBy'] ?? 'unknown',
     );
   }
 }

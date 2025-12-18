@@ -45,7 +45,7 @@ class KitchenCredRepository extends ChangeNotifier {
                amount: data['amount'] ?? 0,
                createdAt: (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now()
              );
-           }).toList();
+           }).toList().cast<KitchenCredLedgerEntry>();
            
            _checkUnlockables();
            notifyListeners();

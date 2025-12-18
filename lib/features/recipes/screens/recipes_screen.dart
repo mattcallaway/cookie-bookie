@@ -1,8 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:cookie_bookie/theme/color_tokens.dart';
 import 'package:cookie_bookie/theme/type_tokens.dart';
 import 'package:cookie_bookie/shared/copy_primitives.dart';
 import 'package:cookie_bookie/features/recipes/screens/recipe_detail_screen.dart';
+import 'package:cookie_bookie/features/recipes/models/recipe.dart';
+import 'package:cookie_bookie/features/recipes/repositories/recipe_repository.dart';
+import 'package:cookie_bookie/shared/state/user_state.dart';
+import 'package:cookie_bookie/shared/widgets/calm_error_widget.dart';
+import 'package:cookie_bookie/shared/widgets/primary_button.dart';
+
+class RecipesScreen extends StatefulWidget {
+  const RecipesScreen({super.key});
 
   @override
   State<RecipesScreen> createState() => _RecipesScreenState();

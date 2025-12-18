@@ -42,13 +42,13 @@ class _ExportOptionsSheetState extends State<ExportOptionsSheet> {
             title: const Text("My Recipes"),
             value: _includeRecipes,
             onChanged: (v) => setState(() => _includeRecipes = v),
-            activeColor: ColorTokens.interactivePrimary,
+        activeColor: ColorTokens.accentWarm,
           ),
           SwitchListTile.adaptive(
             title: const Text("My Contributions (Notes, Feedback)"),
             value: _includeFeedback,
             onChanged: (v) => setState(() => _includeFeedback = v),
-            activeColor: ColorTokens.interactivePrimary,
+        activeColor: ColorTokens.accentWarm,
           ),
           
           const SizedBox(height: 32),

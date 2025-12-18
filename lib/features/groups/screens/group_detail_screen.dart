@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:cookie_bookie/theme/color_tokens.dart';
+import 'package:cookie_bookie/shared/state/user_state.dart';
 import 'package:cookie_bookie/theme/type_tokens.dart';
 import 'package:cookie_bookie/features/groups/repositories/group_repository.dart';
 import 'package:cookie_bookie/features/groups/models/group_models.dart';
@@ -94,7 +95,10 @@ class GroupDetailScreen extends StatelessWidget {
             title: const Text("Leave Group"),
             leading: const Icon(Icons.exit_to_app, color: ColorTokens.feedbackError),
             onTap: () {
-               repo.leaveGroup(group.id);
+               final userId = context.read<UserState>().currentUser?.uid;
+               if (userId != null) {
+                 repo.leaveGroup(group.id, userId);
+               }
                Navigator.pop(context);
             },
             textColor: ColorTokens.feedbackError,
