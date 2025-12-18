@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:cookie_bookie/theme/color_tokens.dart';
 import 'package:cookie_bookie/theme/type_tokens.dart';
 import 'package:cookie_bookie/features/kitchen_cred/repositories/kitchen_cred_repository.dart';
+import 'package:cookie_bookie/shared/state/user_state.dart';
 import 'package:cookie_bookie/shared/widgets/primary_button.dart';
 
 class RewardsScreen extends StatelessWidget {
@@ -69,12 +70,15 @@ class RewardsScreen extends StatelessWidget {
                        ],
                      ),
                    ),
-                   if (isUnlocked)
-                     if (!isEquipped && reward.type.index == 0) // Only equip aprons
-                       TextButton(
-                         onPressed: () => credRepo.equipApron(reward.id), 
-                         child: const Text("Equip")
-                       )
+                     if (isUnlocked)
+                       if (!isEquipped && reward.type.index == 0) // Only equip aprons
+                         TextButton(
+                           onPressed: () {
+                             final userId = context.read<UserState>().currentUser?.uid;
+                             if (userId != null) credRepo.equipApron(userId, reward.id);
+                           },
+                           child: const Text("Equip")
+                         )
                      else if (isEquipped)
                        const Icon(Icons.check, color: ColorTokens.accentWarm)
                      else

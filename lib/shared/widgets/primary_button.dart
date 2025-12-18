@@ -19,6 +19,7 @@ class PrimaryButton extends StatelessWidget {
       backgroundColor: ColorTokens.accentWarm,
       foregroundColor: ColorTokens.surfacePrimary,
       padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+      minimumSize: const Size(0, 48), // Accessibility requirement
       textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)), // Soft
     );

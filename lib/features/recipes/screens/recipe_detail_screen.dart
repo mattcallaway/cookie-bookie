@@ -4,6 +4,7 @@ import 'package:cookie_bookie/theme/color_tokens.dart';
 import 'package:cookie_bookie/theme/type_tokens.dart';
 import 'package:cookie_bookie/features/sharing/repositories/share_repository.dart';
 import 'package:cookie_bookie/features/sharing/widgets/share_sheet.dart';
+import 'package:cookie_bookie/features/groups/models/group_models.dart'; // ShareGrant
 import 'package:cookie_bookie/features/feedback/widgets/note_card.dart';
 import 'package:cookie_bookie/shared/widgets/primary_button.dart';
 
@@ -17,7 +18,7 @@ class RecipeDetailScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     // Watch grants for this recipe
     final shareRepo = context.watch<ShareRepository>();
-    final grants = shareRepo.getGrantsForRecipe(recipeId);
+    // final grants = shareRepo.getGrantsForRecipe(recipeId); // Moved to StreamBuilder
 
     return Scaffold(
       backgroundColor: ColorTokens.surfacePrimary,
@@ -57,34 +58,44 @@ class RecipeDetailScreen extends StatelessWidget {
             const SizedBox(height: 16),
             
             // "Shared with" Panel
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text("Shared with", style: TypeTokens.heading),
-                if (grants.isNotEmpty)
-                  TextButton(onPressed: () => _showShareSheet(context), child: const Text("Add"))
-              ],
+            StreamBuilder<List<ShareGrant>>(
+              stream: shareRepo.getGrantsForRecipe(recipeId),
+              builder: (context, snapshot) {
+                 final grants = snapshot.data ?? [];
+                 return Column(
+                   children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text("Shared with", style: TypeTokens.heading),
+                        if (grants.isNotEmpty)
+                          TextButton(onPressed: () => _showShareSheet(context), child: const Text("Add"))
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    if (grants.isEmpty)
+                      const Text("Private to you.", style: TypeTokens.helper)
+                    else
+                      ...grants.map((grant) => ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: CircleAvatar(
+                          backgroundColor: ColorTokens.surfaceSecondary,
+                          child: Icon(grant.targetType.index == 1 ? Icons.group : Icons.person, size: 16),
+                        ),
+                        title: Text(grant.targetId), 
+                        subtitle: Text(grant.role.toString().split('.').last),
+                        trailing: TextButton(
+                          onPressed: () {
+                             shareRepo.revokeAccess(grant.id);
+                             ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Access removed.")));
+                          },
+                          child: const Text("Remove", style: TextStyle(color: ColorTokens.feedbackError)),
+                        ),
+                      )),
+                   ],
+                 );
+              }
             ),
-            const SizedBox(height: 8),
-            if (grants.isEmpty)
-              const Text("Private to you.", style: TypeTokens.helper)
-            else
-              ...grants.map((grant) => ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: CircleAvatar(
-                  backgroundColor: ColorTokens.surfaceSecondary,
-                  child: Icon(grant.targetType.index == 1 ? Icons.group : Icons.person, size: 16),
-                ),
-                title: Text(grant.targetId), 
-                subtitle: Text(grant.role.toString().split('.').last),
-                trailing: TextButton(
-                  onPressed: () {
-                     shareRepo.revokeAccess(grant.id);
-                     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Access removed.")));
-                  },
-                  child: const Text("Remove", style: TextStyle(color: ColorTokens.feedbackError)),
-                ),
-              )),
               
             const SizedBox(height: 32),
             const Divider(),
