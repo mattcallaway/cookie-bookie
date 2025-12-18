@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "898163093840",
+    "project_id": "cookie-bookie",
+    "storage_bucket": "cookie-bookie.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:898163093840:android:e605f22279fe719dbebc55",
+        "android_client_info": {
+          "package_name": "com.cookiebookie.cookie_bookie"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBDEAKNGLyTmd2dmBJObaENcNBafugI-uI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

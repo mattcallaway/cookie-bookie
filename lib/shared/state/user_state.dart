@@ -1,53 +1,81 @@
 import 'package:flutter/foundation.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cookie_bookie/features/auth/repositories/auth_repository.dart';
 
 class UserState extends ChangeNotifier {
-  bool _isLoggedIn = false;
-  bool _isFirstRun = true;
+  final AuthRepository _authRepo;
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   
-  // Avatar Configuration
-  Map<String, dynamic> _avatarConfig = {};
+  User? _user;
+  User? get currentUser => _user;
+  Map<String, dynamic> _profileData = {};
   
-  // Identity
-  String? _pronouns;
-  String? _displayName;
+  bool get isLoggedIn => _user != null;
+  // If no 'completedOnboarding' flag in profile, assume first run/onboarding needed
+  bool get isFirstRun => isLoggedIn && (_profileData['onboardingCompleted'] != true);
+  
+  Map<String, dynamic> get avatarConfig => _profileData['avatarConfig'] ?? {};
+  String? get pronouns => _profileData['pronouns'];
+  String? get displayName => _profileData['displayName']; // Add this to UserState
 
-  bool get isLoggedIn => _isLoggedIn;
-  bool get isFirstRun => _isFirstRun;
-  Map<String, dynamic> get avatarConfig => _avatarConfig;
-  String? get pronouns => _pronouns;
-  String? get displayName => _displayName;
-
-  void login(String email, String password) {
-    // Stub: simulate login
-    _isLoggedIn = true;
-    notifyListeners();
+  UserState(this._authRepo) {
+    _authRepo.authStateChanges.listen((user) {
+      _user = user;
+      if (user != null) {
+        _subscribeToProfile(user.uid);
+      } else {
+        _profileData = {};
+        notifyListeners();
+      }
+    });
   }
 
-  void signup(String email, String password) {
-    // Stub: simulate signup
-    _isLoggedIn = true;
-    notifyListeners();
+  void _subscribeToProfile(String uid) {
+    _firestore.collection('users').doc(uid).snapshots().listen((snapshot) {
+      if (snapshot.exists) {
+        _profileData = snapshot.data() ?? {};
+      } else {
+        _profileData = {};
+      }
+      notifyListeners();
+    });
   }
 
-  void setAvatarConfig(Map<String, dynamic> config) {
-    _avatarConfig = config;
-    notifyListeners();
+  Future<void> completeOnboarding(Map<String, dynamic> avatar, String? pronouns) async {
+    if (_user == null) return;
+    
+    await _firestore.collection('users').doc(_user!.uid).set({
+      'avatarConfig': avatar,
+      'pronouns': pronouns,
+      'onboardingCompleted': true,
+      'createdAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
   }
 
-  void setIdentity({String? pronouns, String? name}) {
-    if (pronouns != null) _pronouns = pronouns;
-    if (name != null) _displayName = name;
-    notifyListeners();
+  Future<void> updateAvatar(Map<String, dynamic> avatar) async {
+     if (_user == null) return;
+     await _firestore.collection('users').doc(_user!.uid).update({
+       'avatarConfig': avatar
+     });
+  }
+  
+  Future<void> setIdentity({String? pronouns}) async {
+    if (_user == null) return;
+    await _firestore.collection('users').doc(_user!.uid).set({
+      'pronouns': pronouns,
+    }, SetOptions(merge: true));
   }
 
-  void completeOnboarding() {
-    _isFirstRun = false;
-    notifyListeners();
+  Future<void> login(String email, String password) async {
+    await _authRepo.signIn(email, password);
   }
 
-  void logout() {
-    _isLoggedIn = false;
-    _isFirstRun = true; // For demo purposes, allow reset to Welcome
-    notifyListeners();
+  Future<void> signup(String email, String password) async {
+    await _authRepo.signUp(email, password);
+  }
+
+  Future<void> logout() async {
+    await _authRepo.signOut();
   }
 }
