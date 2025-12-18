@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import '../features/home/screens/home_screen.dart';
 import '../features/recipes/screens/recipes_screen.dart';
 import '../features/add/screens/add_entry_screen.dart';
