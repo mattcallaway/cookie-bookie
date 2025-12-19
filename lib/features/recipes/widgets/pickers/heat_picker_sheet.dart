@@ -199,10 +199,11 @@ class _HeatPickerSheetState extends State<HeatPickerSheet> {
                 // Vertical Divider
                 Container(width: 1, color: ColorTokens.surfaceSecondary, margin: const EdgeInsets.symmetric(vertical: 24)),
                 
-                // Temp Roller
+                // Temp Roller OR Intensity Chips
                 Expanded(
                   flex: 2,
-                  child: Column(
+                  child: _currentData.category == 'Dry' 
+                  ? Column(
                     children: [
                        Padding(
                         padding: const EdgeInsets.only(top: 16, bottom: 8),
@@ -232,6 +233,16 @@ class _HeatPickerSheetState extends State<HeatPickerSheet> {
                         ),
                       ),
                     ],
+                  )
+                  : Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                       Text("Intensity", style: TypeTokens.label.copyWith(color: ColorTokens.inkMuted)),
+                       const SizedBox(height: 16),
+                       _buildIntensityChip("Low"),
+                       _buildIntensityChip("Medium"),
+                       _buildIntensityChip("High"),
+                    ],
                   ),
                 ),
               ],
@@ -251,6 +262,23 @@ class _HeatPickerSheetState extends State<HeatPickerSheet> {
     );
   }
   
+  Widget _buildIntensityChip(String level) {
+    final isSelected = _currentData.intensity == level;
+    return GestureDetector(
+      onTap: () => setState(() => _currentData.intensity = level),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+        decoration: BoxDecoration(
+          color: isSelected ? ColorTokens.brandPrimary : ColorTokens.surfaceElevated,
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: isSelected ? Colors.transparent : ColorTokens.surfaceSecondary),
+        ),
+        child: Text(level, style: isSelected ? const TextStyle(color: Colors.white, fontWeight: FontWeight.bold) : TypeTokens.body),
+      ),
+    );
+  }
+
   Widget _buildSegment(String label, String value) {
      final isSelected = _currentData.category == value;
      return Expanded(
@@ -258,6 +286,10 @@ class _HeatPickerSheetState extends State<HeatPickerSheet> {
          onTap: () => setState(() {
            _currentData.category = value;
            _currentData.method = null; // Reset method on swap
+           
+           if (value == 'Wet') {
+              _currentData.intensity ??= 'Medium';
+           }
          }),
          child: Container(
            padding: const EdgeInsets.symmetric(vertical: 8),

@@ -6,6 +6,8 @@ import 'package:cookie_bookie/features/recipes/models/recipe.dart';
 import 'package:cookie_bookie/features/recipes/repositories/recipe_repository.dart';
 import 'package:cookie_bookie/features/organization/models/vocab_models.dart';
 
+import 'package:cookie_bookie/features/recipes/constants/cooking_constants.dart';
+
 enum SaveStatus { saved, saving, unsaved }
 
 class RecipeDraftController extends ChangeNotifier {
@@ -142,15 +144,18 @@ class RecipeDraftController extends ChangeNotifier {
   }
   
   // Helpers
-  void updateStepHeat(int stepIndex, HeatData data) {
+  void updateStepHeat(int stepIndex, HeatData heat) {
+    if (stepIndex < 0 || stepIndex >= _draft.steps.length) return;
     _mutate(() {
-      _draft.steps[stepIndex].heat = data;
+      _draft.steps[stepIndex].heat = heat;
+      _updateAutoOutputs(stepIndex);
     });
   }
 
-  void updateStepTime(int stepIndex, TimeData data) {
+  void updateStepTime(int stepIndex, TimeData time) {
+    if (stepIndex < 0 || stepIndex >= _draft.steps.length) return;
     _mutate(() {
-      _draft.steps[stepIndex].timer = data;
+      _draft.steps[stepIndex].timer = time;
     });
   }
   
@@ -177,6 +182,56 @@ class RecipeDraftController extends ChangeNotifier {
     _mutate(() {
       _draft.steps[stepIndex].outputs = outputs;
     });
+  }
+
+  void _updateAutoOutputs(int stepIndex) {
+    // Generates outputs like "Chopped Onion" or "Boiled Beef"
+    final step = _draft.steps[stepIndex];
+    final outputs = <String>[];
+    
+    // 1. Check Prep
+    if (step.prep != null) {
+      final verb = step.prep!.action;
+      if (verb != null && CookingConstants.verbToPastTense.containsKey(verb)) {
+         final pastTense = CookingConstants.verbToPastTense[verb]!;
+         final targets = _resolveTargetNames(step.prep!.appliesToIngredients, step.prep!.appliesToOutputs, step.prep!.appliesToCustom);
+         
+         if (targets.isNotEmpty) {
+           for (final t in targets) {
+             outputs.add("$pastTense $t");
+           }
+         }
+      }
+    }
+    
+    // 2. Check Heat
+    if (step.heat != null) {
+      final verb = step.heat!.method;
+      if (verb != null && CookingConstants.verbToPastTense.containsKey(verb)) {
+         final pastTense = CookingConstants.verbToPastTense[verb]!;
+         final targets = _resolveTargetNames(step.heat!.appliesToIngredients, step.heat!.appliesToOutputs, step.heat!.appliesToCustom);
+         
+         for (final t in targets) {
+             outputs.add("$pastTense $t");
+         }
+      }
+    }
+    
+    // Update step outputs (Unique)
+    if (outputs.isNotEmpty) {
+       step.outputs = outputs.toSet().toList();
+    }
+  }
+  
+  List<String> _resolveTargetNames(List<String> ingIds, List<StepOutputRef> outRefs, List<String> custom) {
+    final names = <String>[];
+    for (final id in ingIds) {
+      final ing = _draft.ingredients.firstWhere((i) => i.id == id, orElse: () => IngredientDraft(text: ''));
+      if (ing.text.isNotEmpty) names.add(ing.text);
+    }
+    names.addAll(outRefs.map((o) => o.output));
+    names.addAll(custom);
+    return names;
   }
 
   void _scheduleAutoAppend({required bool isIngredient}) {
@@ -250,12 +305,33 @@ class RecipeDraftController extends ChangeNotifier {
     return null;
   }
 
-  Future<bool> saveManual() async {
+  Future<bool> saveDraft() async {
+    // Drafts just need a title (or implicit ID, but title is good UX)
+    if (_draft.title.trim().isEmpty) _draft.title = "Untitled Draft";
+    
+    _mutate(() => _draft.isDraft = true);
+    // Don't validate fully for drafts
+    
+    _saveStatus = SaveStatus.saving;
+    notifyListeners();
+    
+    await _saveToFirestore();
+    
+    if (_saveStatus == SaveStatus.unsaved) return false;
+    
+    _saveStatus = SaveStatus.saved;
+    notifyListeners();
+    return true;
+  }
+
+  Future<bool> publish() async {
     final error = validate();
     if (error != null) {
       // Caller handles showing error
       return false; 
     }
+    
+    _mutate(() => _draft.isDraft = false);
     
     _saveStatus = SaveStatus.saving;
     notifyListeners();
@@ -304,6 +380,7 @@ class RecipeDraftController extends ChangeNotifier {
              'method': s.heat!.method,
              'category': s.heat!.category,
              'isCustom': s.heat!.isCustom,
+             'intensity': s.heat!.intensity,
              'appliesToIngredients': s.heat!.appliesToIngredients,
              'appliesToOutputs': s.heat!.appliesToOutputs.map((e) => e.toMap()).toList(),
              'appliesToCustom': s.heat!.appliesToCustom,
@@ -361,6 +438,7 @@ class RecipeDraftController extends ChangeNotifier {
          tags: _draft.tags.map((t) => t.toMap()).toList(),
          createdAt: DateTime.now(), 
          updatedAt: DateTime.now(),
+         isDraft: _draft.isDraft,
        );
        
        await _repository!.createRecipe(recipe);

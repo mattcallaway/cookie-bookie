@@ -21,7 +21,10 @@ Cookie Bookie is a Flutter application designed to bring the warmth, trust, and 
 
 ### 👩‍🍳 Recipe Assembly
 -   **Tactile Editor:** Drag-and-drop ingredients and steps.
--   **Smart Helpers:** Automatic detection of helpers like timers and temperature conversion.
+-   **Drafts & Publishing:** Start a draft, save it for later, and publish when ready to cook.
+-   **Smart Inputs:** 
+    -   **Wet Heat:** "Low / Medium / High" options for boiling and simmering.
+    -   **Auto-Outputs:** Steps intelligently track what they produce (e.g., "Chopped Onions").
 -   **Cook Mode:** Distraction-free view for when your hands are covered in flour.
 -   **Draft Autosave:** Never lose your work, even if you go offline.
 
@@ -31,6 +34,7 @@ Cookie Bookie is a Flutter application designed to bring the warmth, trust, and 
 -   **Revocable Access:** You control who sees your recipes. Revocation is instant.
 
 ### 🏆 Kitchen Cred & Feedback
+-   **Structured Reviews:** Rate recipes on specific criteria like "Technique" or "Taste".
 -   **Helpful Notes:** Leave tips on shared recipes.
 -   **Milestones:** Unlock gentle achievements like "First Bake" or "Recipe Sharer".
 -   **Rewards:** Earn cosmetic rewards (aprons, badges) for your avatar.

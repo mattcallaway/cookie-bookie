@@ -15,8 +15,9 @@ class StepHelperTray extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
           _buildBtn(Icons.local_fire_department, "Heat", () => onAddHelper('heat')),
+          _buildBtn(Icons.kitchen, "Prep", () => onAddHelper('prep')),
           _buildBtn(Icons.timer, "Time", () => onAddHelper('time')),
-          _buildBtn(Icons.cut, "Prep", () => onAddHelper('prep')),
+          _buildBtn(Icons.soup_kitchen, "Combine", () => onAddHelper('combine')), // Bowl icon
           _buildBtn(Icons.output, "Output", () => onAddHelper('output')),
           // _buildBtn(Icons.link, "Link", () => onAddHelper('link')), // Hidden for now per design
         ],

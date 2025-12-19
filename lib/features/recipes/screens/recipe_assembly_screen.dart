@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:cookie_bookie/theme/color_tokens.dart';
 import 'package:cookie_bookie/theme/type_tokens.dart';
 import 'package:cookie_bookie/shared/copy_primitives.dart';
+import 'package:cookie_bookie/features/recipes/models/recipe_draft.dart';
 import 'package:cookie_bookie/features/recipes/controllers/recipe_draft_controller.dart';
 import 'package:cookie_bookie/features/recipes/widgets/ingredient_card.dart';
 import 'package:cookie_bookie/features/recipes/widgets/step_card.dart';
@@ -48,10 +49,10 @@ class _RecipeAssemblyScreenState extends State<RecipeAssemblyScreen> {
                  TextButton(child: const Text("Cancel"), onPressed: () => Navigator.pop(c, false)),
                  TextButton(child: const Text("Discard", style: TextStyle(color: ColorTokens.feedbackDestructive)), 
                    onPressed: () => Navigator.pop(c, true)),
-                 TextButton(child: const Text("Save"), onPressed: () async {
+                 TextButton(child: const Text("Save Draft"), onPressed: () async {
                     // Try auto save on exit? Or just save semantics
                     Navigator.pop(c, false);
-                    final success = await controller.saveManual();
+                    final success = await controller.saveDraft();
                     if (success && context.mounted) Navigator.pop(context);
                  }),
                ],
@@ -67,7 +68,7 @@ class _RecipeAssemblyScreenState extends State<RecipeAssemblyScreen> {
       child: Scaffold(
       backgroundColor: ColorTokens.surfacePrimary,
       appBar: AppBar(
-        title: Text(controller.saveStatus == SaveStatus.saving ? "Saving..." : "Draft", 
+        title: Text(controller.saveStatus == SaveStatus.saving ? "Saving..." : (draft.isDraft ? "Draft" : "Editing"), 
           style: TypeTokens.label.copyWith(fontWeight: FontWeight.normal)),
         actions: [
           IconButton(
@@ -75,32 +76,6 @@ class _RecipeAssemblyScreenState extends State<RecipeAssemblyScreen> {
             onPressed: controller.canUndo ? controller.undo : null,
           ),
           
-          // Save Button
-          Padding(
-            padding: const EdgeInsets.only(right: 8.0),
-            child: TextButton(
-              onPressed: controller.saveStatus == SaveStatus.saving ? null : () async {
-                 final err = controller.validate();
-                 if (err != null) {
-                   ScaffoldMessenger.of(context).showSnackBar(
-                     SnackBar(content: Text(err), backgroundColor: ColorTokens.feedbackDestructive)
-                   );
-                   return;
-                 }
-                 final success = await controller.saveManual();
-                 if (success && context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text("Recipe saved!"), backgroundColor: ColorTokens.feedbackAffirmation)
-                    );
-                    Navigator.pop(context);
-                 }
-              },
-              child: controller.saveStatus == SaveStatus.saving 
-                 ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) 
-                 : const Text("Save", style: TextStyle(color: ColorTokens.accentWarm, fontWeight: FontWeight.bold)),
-            ),
-          ),
-
           TextButton(
             onPressed: () {
                Navigator.push(
@@ -114,6 +89,55 @@ class _RecipeAssemblyScreenState extends State<RecipeAssemblyScreen> {
               );
             },
             child: const Text("Preview"),
+          ),
+
+          // Finish Button
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4.0),
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: ColorTokens.brandPrimary,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+              ),
+              onPressed: controller.saveStatus == SaveStatus.saving ? null : () async {
+                 final success = await controller.publish();
+                 if (success && context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text("Recipe published!"), backgroundColor: ColorTokens.feedbackAffirmation)
+                    );
+                    Navigator.pop(context);
+                 } else if (context.mounted) {
+                   // Error handled in validate/publish, mainly validation error showing
+                   final err = controller.validate();
+                   if (err != null) {
+                     ScaffoldMessenger.of(context).showSnackBar(
+                       SnackBar(content: Text(err), backgroundColor: ColorTokens.feedbackDestructive)
+                     );
+                   }
+                 }
+              },
+              child: controller.saveStatus == SaveStatus.saving 
+                 ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) 
+                 : const Text("Finish"),
+            ),
+          ),
+          
+          // More Menu
+          PopupMenuButton<String>(
+            onSelected: (val) async {
+              if (val == 'save_draft') {
+                 final success = await controller.saveDraft();
+                 if (success && context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text("Draft saved"), backgroundColor: ColorTokens.feedbackAffirmation)
+                    );
+                 }
+              }
+            },
+            itemBuilder: (context) => [
+              const PopupMenuItem(value: 'save_draft', child: Text("Save as Draft")),
+            ],
           ),
         ],
       ),
@@ -215,6 +239,7 @@ class _RecipeAssemblyScreenState extends State<RecipeAssemblyScreen> {
                                StepCard(
                                index: i,
                                step: draft.steps[i],
+                               ingredients: draft.ingredients,
                                onChanged: (val) => controller.updateStep(i, val),
                                onDelete: () => _deleteStep(context, controller, i),
                                onEditHeat: () => _showHeatPicker(context, controller, i),
@@ -227,6 +252,7 @@ class _RecipeAssemblyScreenState extends State<RecipeAssemblyScreen> {
                                  if (type == 'heat') _showHeatPicker(context, controller, i);
                                  if (type == 'time') _showTimePicker(context, controller, i);
                                  if (type == 'prep') _showPrepPicker(context, controller, i);
+                                 if (type == 'combine') _showPrepPicker(context, controller, i, initialAction: 'Combine');
                                  if (type == 'output') _showOutputPicker(context, controller, i);
                                }
                              ),
@@ -265,6 +291,19 @@ class _RecipeAssemblyScreenState extends State<RecipeAssemblyScreen> {
             
             const SizedBox(height: 24),
 
+            // Organization Card (Collapsible)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16.0),
+              child: OrganizationCard(
+                categories: draft.categories,
+                tags: draft.tags,
+                onEditCategories: () => _showCategoryPicker(context, controller),
+                onEditTags: () => _showTagPicker(context, controller),
+              ),
+            ),
+
+            const SizedBox(height: 32),
+
             // 4. Cook Settings
             _buildInputSection(
               title: "Cook Settings",
@@ -299,18 +338,7 @@ class _RecipeAssemblyScreenState extends State<RecipeAssemblyScreen> {
               ),
             ),
             
-            const SizedBox(height: 32),
-            
-            // Organization Card (Collapsible)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16.0),
-              child: OrganizationCard(
-                categories: draft.categories,
-                tags: draft.tags,
-                onEditCategories: () => _showCategoryPicker(context, controller),
-                onEditTags: () => _showTagPicker(context, controller),
-              ),
-            ),
+
 
             const SizedBox(height: 32),
             
@@ -406,18 +434,23 @@ class _RecipeAssemblyScreenState extends State<RecipeAssemblyScreen> {
     );
   }
 
-  void _showPrepPicker(BuildContext context, RecipeDraftController controller, int index) {
+  void _showPrepPicker(BuildContext context, RecipeDraftController controller, int index, {String? initialAction}) {
+    PrepData? data = controller.draft.steps[index].prep;
+    if (data == null && initialAction != null) {
+      data = PrepData(action: initialAction);
+    }
+    
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => PrepPickerSheet(
-        initialData: controller.draft.steps[index].prep,
+        initialData: data,
         ingredients: controller.draft.ingredients,
         steps: controller.draft.steps,
         stepIndex: index,
-        onSave: (data) {
-          controller.updateStepPrep(index, data);
+        onSave: (newData) {
+          controller.updateStepPrep(index, newData);
           Navigator.pop(context);
         },
       ),

@@ -24,6 +24,7 @@ class Recipe {
   
   final DateTime createdAt;
   final DateTime updatedAt;
+  final bool isDraft;
 
   Recipe({
     required this.id,
@@ -43,6 +44,7 @@ class Recipe {
     this.tags = const [],
     required this.createdAt,
     required this.updatedAt,
+    this.isDraft = true,
   });
 
   factory Recipe.fromFirestore(DocumentSnapshot doc) {
@@ -65,6 +67,7 @@ class Recipe {
       tags: List<Map<String, dynamic>>.from(data['tags'] ?? []),
       createdAt: (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
       updatedAt: (data['updatedAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      isDraft: data['isDraft'] ?? true,
     );
   }
 
@@ -86,6 +89,7 @@ class Recipe {
       'tags': tags,
       'createdAt': FieldValue.serverTimestamp(), // Use server timestamp on create
       'updatedAt': FieldValue.serverTimestamp(),
+      'isDraft': isDraft,
     };
   }
 }

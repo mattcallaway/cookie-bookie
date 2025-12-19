@@ -80,4 +80,31 @@ class CookingConstants {
     ],
     "coverage": ["Even", "Heavy", "Light"],
   };
+
+  static const Map<String, String> verbToPastTense = {
+    // Cut
+    "Butterfly": "Butterflied", "Chop": "Chopped", "Core": "Cored", "Cube": "Cubed", 
+    "Debone": "Deboned", "Devein": "Deveined", "Dice": "Diced", "Grate": "Grated", 
+    "Halve": "Halved", "Julienne": "Julienned", "Mince": "Minced", "Peel": "Peeled", 
+    "Pit": "Pitted", "Quarter": "Quartered", "Score": "Scored", "Shred": "Shredded", 
+    "Slice": "Sliced", "Trim": "Trimmed", "Wedge": "Wedged",
+    // Wash
+    "Drain": "Drained", "Pat dry": "Dried", "Rehydrate": "Rehydrated", "Rinse": "Rinsed", 
+    "Soak": "Soaked", "Spin dry": "Dried", "Thaw": "Thawed", "Wash": "Washed",
+    // Mix
+    "Beat": "Beaten", "Blend": "Blended", "Combine": "Combined", "Fold": "Folded", 
+    "Mash": "Mashed", "Mix": "Mixed", "Puree": "Pureed", "Stir": "Stirred", 
+    "Toss": "Tossed", "Whisk": "Whisked",
+    // Season
+    "Bread": "Breaded", "Brine": "Brined", "Coat": "Coated", "Dust": "Dusted", 
+    "Glaze": "Glazed", "Marinate": "Marinated", "Pepper": "Peppered", "Rub": "Rubbed", 
+    "Salt": "Salted", "Season": "Seasoned",
+    // Cook
+    "Roast": "Roasted", "Bake": "Baked", "Broil": "Broiled", "Grill": "Grilled", 
+    "Sear": "Seared", "Sauté": "Sautéed", "Pan-fry": "Pan-fried", "Deep-fry": "Deep-fried", 
+    "Stir-fry": "Stir-fried", "Toast": "Toasted", "Smoke": "Smoked", "Air-fry": "Air-fried", 
+    "Boil": "Boiled", "Simmer": "Simmered", "Poach": "Poached", "Parboil": "Parboiled", 
+    "Blanch": "Blanched", "Steam": "Steamed", "Braise": "Braised", "Stew": "Stewed", 
+    "Melt": "Melted",
+  };
 }

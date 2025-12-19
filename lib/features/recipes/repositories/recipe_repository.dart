@@ -11,7 +11,10 @@ class RecipeRepository extends ChangeNotifier {
         .where('ownerId', isEqualTo: userId)
         .orderBy('updatedAt', descending: true)
         .snapshots()
-        .map((snapshot) => snapshot.docs.map((doc) => Recipe.fromFirestore(doc)).toList());
+        .map((snapshot) => snapshot.docs
+            .map((doc) => Recipe.fromFirestore(doc))
+            .where((r) => !r.isDraft) // Filter out drafts
+            .toList());
   }
 
   Future<List<Recipe>> fetchOwnedRecipes(String userId) async {
@@ -119,6 +122,18 @@ class RecipeRepository extends ChangeNotifier {
   }
 
 
+  // --- Drafts ---
+  
+  Stream<List<Recipe>> getDrafts(String userId) {
+    return _firestore
+        .collection('recipes')
+        .where('ownerId', isEqualTo: userId)
+        .where('isDraft', isEqualTo: true)
+        .orderBy('updatedAt', descending: true)
+        .snapshots()
+        .map((snapshot) => snapshot.docs.map((doc) => Recipe.fromFirestore(doc)).toList());
+  }
+
   // --- Advanced Query ---
   
   Future<List<Recipe>> fetchQueryRecipes({
@@ -128,6 +143,7 @@ class RecipeRepository extends ChangeNotifier {
     List<String>? categories,
     List<String>? tags,
     String? searchQuery,
+    bool includeDrafts = false,
   }) async {
     try {
       Query query = _firestore.collection('recipes');
@@ -149,11 +165,14 @@ class RecipeRepository extends ChangeNotifier {
       query = query.orderBy('updatedAt', descending: true);
       
       // 3. Execution (Client-side filtering for MVP rest)
-      // Firestore can't easily do "where ownerId=X AND tags contains Y" without index + "categories contains Z"
-      // So we fetch batch and filter.
       final snapshot = await query.limit(50).get(); // Limit 50 for MVP "page"
       
       var recipes = snapshot.docs.map((doc) => Recipe.fromFirestore(doc)).toList();
+      
+      // Filter Drafts (Default: Hide drafts unless explicitly asked or owned scope logic differs)
+      if (!includeDrafts) {
+        recipes = recipes.where((r) => !r.isDraft).toList();
+      }
       
       // 4. In-Memory Filtering
       if (categories != null && categories.isNotEmpty) {

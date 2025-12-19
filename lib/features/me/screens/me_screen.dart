@@ -8,6 +8,7 @@ import 'package:cookie_bookie/features/me/widgets/kitchen_corner_widget.dart';
 import 'package:cookie_bookie/features/export/screens/export_options_sheet.dart';
 import 'package:cookie_bookie/features/avatar/rendering/avatar_widget.dart';
 import 'package:cookie_bookie/features/avatar/screens/avatar_customizer_sheet.dart';
+import 'package:cookie_bookie/features/recipes/screens/drafts_screen.dart';
 
 class MeScreen extends StatelessWidget {
   const MeScreen({super.key});
@@ -47,6 +48,20 @@ class MeScreen extends StatelessWidget {
           
           // Kitchen Corner (Gamification)
           const KitchenCornerWidget(),
+          
+          // Your Kitchen
+          _buildSectionHeader("Your Kitchen"),
+          ListTile(
+            leading: const Icon(Icons.edit_note_outlined),
+            title: const Text("My Drafts"),
+            subtitle: const Text("Finish your masterpieces"),
+            trailing: const Icon(Icons.chevron_right, color: ColorTokens.inkMuted),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            tileColor: ColorTokens.surfaceSecondary,
+            onTap: () {
+              Navigator.push(context, MaterialPageRoute(builder: (_) => const DraftsScreen()));
+            },
+          ),
           
           const SizedBox(height: 48),
           
