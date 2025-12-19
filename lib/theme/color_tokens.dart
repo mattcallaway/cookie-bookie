@@ -21,4 +21,9 @@ class ColorTokens {
   static const Color feedbackAffirmation = Color(0xFF81B29A); // Sage Green
   static const Color feedbackWarning = Color(0xFFE07A5F); // Warm Orange (using accent warm)
   static const Color feedbackError = Color(0xFFD05353); // Soft Red (Brick)
+  
+  // Aliases for new components
+  static const Color brandPrimary = accentWarm;
+  static const Color feedbackDestructive = feedbackError;
+  static const Color strokeLight = surfaceSecondary;
 }

@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 class Recipe {
   final String id;
   final String ownerId;
+  final String? groupId; // Null if personal, set if owned by group
   final String title;
   final String description;
   final int yieldAmount;
@@ -14,7 +15,12 @@ class Recipe {
   
   // Stored as simple maps for MVP
   final List<Map<String, dynamic>> ingredients; 
+ 
   final List<Map<String, dynamic>> steps;
+  
+  // Organization (Stored as usage snapshots)
+  final List<Map<String, dynamic>> categories;
+  final List<Map<String, dynamic>> tags;
   
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -22,6 +28,7 @@ class Recipe {
   Recipe({
     required this.id,
     required this.ownerId,
+    this.groupId,
     required this.title,
     required this.description,
     required this.yieldAmount,
@@ -32,6 +39,8 @@ class Recipe {
     required this.ovenUnit,
     required this.ingredients,
     required this.steps,
+    this.categories = const [],
+    this.tags = const [],
     required this.createdAt,
     required this.updatedAt,
   });
@@ -41,6 +50,7 @@ class Recipe {
     return Recipe(
       id: doc.id,
       ownerId: data['ownerId'] ?? '',
+      groupId: data['groupId'], // Nullable
       title: data['title'] ?? '',
       description: data['description'] ?? '',
       yieldAmount: data['yieldAmount'] ?? 0,
@@ -51,6 +61,8 @@ class Recipe {
       ovenUnit: data['ovenUnit'] ?? 'F',
       ingredients: List<Map<String, dynamic>>.from(data['ingredients'] ?? []),
       steps: List<Map<String, dynamic>>.from(data['steps'] ?? []),
+      categories: List<Map<String, dynamic>>.from(data['categories'] ?? []),
+      tags: List<Map<String, dynamic>>.from(data['tags'] ?? []),
       createdAt: (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
       updatedAt: (data['updatedAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
     );
@@ -59,6 +71,7 @@ class Recipe {
   Map<String, dynamic> toMap() {
     return {
       'ownerId': ownerId,
+      'groupId': groupId,
       'title': title,
       'description': description,
       'yieldAmount': yieldAmount,
@@ -69,6 +82,8 @@ class Recipe {
       'ovenUnit': ovenUnit,
       'ingredients': ingredients,
       'steps': steps,
+      'categories': categories,
+      'tags': tags,
       'createdAt': FieldValue.serverTimestamp(), // Use server timestamp on create
       'updatedAt': FieldValue.serverTimestamp(),
     };

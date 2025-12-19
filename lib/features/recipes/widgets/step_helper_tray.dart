@@ -17,7 +17,8 @@ class StepHelperTray extends StatelessWidget {
           _buildBtn(Icons.local_fire_department, "Heat", () => onAddHelper('heat')),
           _buildBtn(Icons.timer, "Time", () => onAddHelper('time')),
           _buildBtn(Icons.cut, "Prep", () => onAddHelper('prep')),
-          _buildBtn(Icons.link, "Link", () => onAddHelper('link')),
+          _buildBtn(Icons.output, "Output", () => onAddHelper('output')),
+          // _buildBtn(Icons.link, "Link", () => onAddHelper('link')), // Hidden for now per design
         ],
       ),
     );

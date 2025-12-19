@@ -8,7 +8,10 @@ class StepCard extends StatelessWidget {
   final StepDraft step;
   final ValueChanged<String> onChanged;
   final VoidCallback onDelete;
-  final Function(String?, String?, String?) onUpdateHelpers;
+  final Function() onEditHeat;
+  final Function() onEditTime;
+  final Function() onEditPrep;
+  final Function() onEditOutputs;
 
   const StepCard({
     super.key,
@@ -16,7 +19,10 @@ class StepCard extends StatelessWidget {
     required this.step,
     required this.onChanged,
     required this.onDelete,
-    required this.onUpdateHelpers,
+    required this.onEditHeat,
+    required this.onEditTime,
+    required this.onEditPrep,
+    required this.onEditOutputs,
   });
 
   @override
@@ -24,7 +30,7 @@ class StepCard extends StatelessWidget {
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       elevation: 0,
-      shape: RoundedRectangleBorder(
+       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
         side: const BorderSide(color: ColorTokens.surfaceSecondary),
       ),
@@ -71,15 +77,37 @@ class StepCard extends StatelessWidget {
               ],
             ),
             // Helpers Display
-            if (step.heatLevel != null || step.timerDuration != null || step.prepAction != null) ...[
+            if (step.heatLevel != null || step.timerDuration != null || step.prepAction != null || step.outputs.isNotEmpty) ...[
                const SizedBox(height: 8),
-               Row(
-                 children: [
-                   const SizedBox(width: 36), // Align with text
-                   if (step.heatLevel != null) _buildChip(Icons.local_fire_department, step.heatLevel!),
-                   if (step.timerDuration != null) _buildChip(Icons.timer, step.timerDuration!), 
-                   if (step.prepAction != null) _buildChip(Icons.cut, step.prepAction!),
-                 ],
+               SingleChildScrollView(
+                 scrollDirection: Axis.horizontal,
+                 child: Row(
+                   children: [
+                     const SizedBox(width: 36), // Align with text
+                     
+                     // Heat
+                     if (step.heatLevel != null)
+                      _buildPill(Icons.local_fire_department, step.heatLevel!, onEditHeat),
+
+                     // Time
+                     if (step.timerDuration != null)
+                      _buildPill(Icons.timer, step.timerDuration!, onEditTime),
+
+                     // Prep
+                     if (step.prep?.summary != null)
+                        _buildPill(Icons.kitchen, step.prep!.summary, onEditPrep)
+                     else if (step.prepAction != null) // Legacy
+                        _buildPill(Icons.kitchen, step.prepAction!, onEditPrep),
+
+                     // Outputs
+                     if (step.outputs.isNotEmpty)
+                        _buildPill(
+                           Icons.output, 
+                           "Output: ${step.outputs.join(', ')}", 
+                           onEditOutputs
+                        ),
+                   ],
+                 ),
                )
             ]
           ],
@@ -88,21 +116,25 @@ class StepCard extends StatelessWidget {
     );
   }
 
-  Widget _buildChip(IconData icon, String label) {
-    return Container(
-      margin: const EdgeInsets.only(right: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: ColorTokens.surfaceSecondary,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 14, color: ColorTokens.inkSecondary),
-          const SizedBox(width: 4),
-          Text(label, style: TypeTokens.helper),
-        ],
+  Widget _buildPill(IconData icon, String label, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        margin: const EdgeInsets.only(right: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: ColorTokens.surfaceSecondary,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: ColorTokens.strokeLight),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 14, color: ColorTokens.inkSecondary),
+            const SizedBox(width: 6),
+            Flexible(child: Text(label, style: TypeTokens.helper.copyWith(fontWeight: FontWeight.bold, color: ColorTokens.inkPrimary), maxLines: 1, overflow: TextOverflow.ellipsis)),
+          ],
+        ),
       ),
     );
   }

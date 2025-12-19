@@ -11,6 +11,13 @@ import 'package:cookie_bookie/features/recipes/widgets/cook_settings_zone.dart';
 import 'package:cookie_bookie/features/recipes/widgets/quick_add_bar.dart';
 import 'package:cookie_bookie/features/recipes/widgets/first_time_cook_sheet.dart';
 import 'package:cookie_bookie/features/recipes/screens/cook_preview_screen.dart';
+import 'package:cookie_bookie/features/recipes/widgets/pickers/heat_picker_sheet.dart';
+import 'package:cookie_bookie/features/recipes/widgets/pickers/time_picker_sheet.dart';
+import 'package:cookie_bookie/features/recipes/widgets/pickers/prep_picker_sheet.dart';
+import 'package:cookie_bookie/features/organization/widgets/category_picker_sheet.dart';
+import 'package:cookie_bookie/features/organization/widgets/tag_picker_sheet.dart';
+import 'package:cookie_bookie/features/organization/models/vocab_models.dart';
+import 'package:cookie_bookie/features/organization/widgets/organization_card.dart';
 
 class RecipeAssemblyScreen extends StatefulWidget {
   const RecipeAssemblyScreen({super.key});
@@ -26,7 +33,38 @@ class _RecipeAssemblyScreenState extends State<RecipeAssemblyScreen> {
     final controller = context.watch<RecipeDraftController>();
     final draft = controller.draft;
 
-    return Scaffold(
+    return PopScope(
+      canPop: false,
+      onPopInvoked: (didPop) async {
+        if (didPop) return;
+        
+        if (controller.hasUnsavedChanges) {
+           final shouldPop = await showDialog<bool>(
+             context: context,
+             builder: (c) => AlertDialog(
+               title: const Text("Unsaved changes"),
+               content: const Text("You have unsaved changes. Discard them?"),
+               actions: [
+                 TextButton(child: const Text("Cancel"), onPressed: () => Navigator.pop(c, false)),
+                 TextButton(child: const Text("Discard", style: TextStyle(color: ColorTokens.feedbackDestructive)), 
+                   onPressed: () => Navigator.pop(c, true)),
+                 TextButton(child: const Text("Save"), onPressed: () async {
+                    // Try auto save on exit? Or just save semantics
+                    Navigator.pop(c, false);
+                    final success = await controller.saveManual();
+                    if (success && context.mounted) Navigator.pop(context);
+                 }),
+               ],
+             )
+           );
+           if (shouldPop == true && context.mounted) {
+             Navigator.pop(context);
+           }
+        } else {
+          Navigator.pop(context);
+        }
+      },
+      child: Scaffold(
       backgroundColor: ColorTokens.surfacePrimary,
       appBar: AppBar(
         title: Text(controller.saveStatus == SaveStatus.saving ? "Saving..." : "Draft", 
@@ -36,6 +74,33 @@ class _RecipeAssemblyScreenState extends State<RecipeAssemblyScreen> {
             icon: const Icon(Icons.undo),
             onPressed: controller.canUndo ? controller.undo : null,
           ),
+          
+          // Save Button
+          Padding(
+            padding: const EdgeInsets.only(right: 8.0),
+            child: TextButton(
+              onPressed: controller.saveStatus == SaveStatus.saving ? null : () async {
+                 final err = controller.validate();
+                 if (err != null) {
+                   ScaffoldMessenger.of(context).showSnackBar(
+                     SnackBar(content: Text(err), backgroundColor: ColorTokens.feedbackDestructive)
+                   );
+                   return;
+                 }
+                 final success = await controller.saveManual();
+                 if (success && context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text("Recipe saved!"), backgroundColor: ColorTokens.feedbackAffirmation)
+                    );
+                    Navigator.pop(context);
+                 }
+              },
+              child: controller.saveStatus == SaveStatus.saving 
+                 ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) 
+                 : const Text("Save", style: TextStyle(color: ColorTokens.accentWarm, fontWeight: FontWeight.bold)),
+            ),
+          ),
+
           TextButton(
             onPressed: () {
                Navigator.push(
@@ -72,89 +137,137 @@ class _RecipeAssemblyScreenState extends State<RecipeAssemblyScreen> {
               ),
             ),
             
-            // Ingredients Zone
-            _buildSectionHeader("Ingredients"),
-             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: ReorderableListView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: draft.ingredients.length,
-                onReorder: controller.reorderIngredients,
-                proxyDecorator: (child, index, animation) => 
-                     Material(elevation: 4, color: Colors.transparent, child: child),
-                itemBuilder: (context, i) => KeyedSubtree(
-                  key: ValueKey(draft.ingredients[i].id),
-                  child: IngredientCard(
-                    text: draft.ingredients[i].text,
-                    onChanged: (val) => controller.updateIngredient(i, val),
-                    onDelete: () => _deleteIngredient(context, controller, i),
+            
+            const SizedBox(height: 24),
+
+            const SizedBox(height: 24),
+
+            // 2. Ingredients
+            _buildInputSection(
+              title: "Ingredients",
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ReorderableListView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: draft.ingredients.length,
+                    onReorder: controller.reorderIngredients,
+                    proxyDecorator: (child, index, animation) => 
+                         Material(elevation: 4, color: Colors.transparent, child: child),
+                    itemBuilder: (context, i) => KeyedSubtree(
+                      key: ValueKey(draft.ingredients[i].id),
+                      child: IngredientCard(
+                        text: draft.ingredients[i].text,
+                        onChanged: (val) => controller.updateIngredient(i, val),
+                        onDelete: () => _deleteIngredient(context, controller, i),
+                      ),
+                    ),
                   ),
-                ),
-              ),
-            ),
-             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: QuickAddBar(
-                hint: "Add ingredient (paste list OK)",
-                onSubmitted: (val) => controller.addIngredient(text: val),
-                onPaste: () {}, // Stub: Paste logic would go here accessing Clipboard
-              ),
-            ),
+                  
+                  // Manual Add Row Button
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        onPressed: () => controller.addIngredient(),
+                        icon: const Icon(Icons.add, size: 18),
+                        label: const Text("Add Another Ingredient Row"),
+                        style: TextButton.styleFrom(
+                          foregroundColor: ColorTokens.inkSecondary,
+                        ),
+                      ),
+                    ),
+                  ),
 
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: QuickAddBar(
+                      hint: "Bulk add (paste list)",
+                      onSubmitted: (val) => controller.addIngredient(text: val),
+                      onPaste: () {},
+                    ),
+                  ),
+                ],
+              ),
+            ),
 
             const SizedBox(height: 24),
-            
-            // Steps Zone
-            _buildSectionHeader("Steps"),
-             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: ReorderableListView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: draft.steps.length,
-                onReorder: controller.reorderSteps,
-                proxyDecorator: (child, index, animation) => 
-                     Material(elevation: 4, color: Colors.transparent, child: child),
-                itemBuilder: (context, i) => KeyedSubtree(
-                  key: ValueKey(draft.steps[i].id),
-                  child: Column(
-                       children: [
-                         StepCard(
-                           index: i,
-                           step: draft.steps[i],
-                           onChanged: (val) => controller.updateStep(i, val),
-                           onDelete: () => _deleteStep(context, controller, i),
-                           onUpdateHelpers: (temp, time, prep) {}, 
+
+            // 3. Instructions
+            _buildInputSection(
+              title: "Instructions",
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ReorderableListView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: draft.steps.length,
+                    onReorder: controller.reorderSteps,
+                    proxyDecorator: (child, index, animation) => 
+                         Material(elevation: 4, color: Colors.transparent, child: child),
+                    itemBuilder: (context, i) => KeyedSubtree(
+                      key: ValueKey(draft.steps[i].id),
+                       child: Column(
+                           children: [
+                               StepCard(
+                               index: i,
+                               step: draft.steps[i],
+                               onChanged: (val) => controller.updateStep(i, val),
+                               onDelete: () => _deleteStep(context, controller, i),
+                               onEditHeat: () => _showHeatPicker(context, controller, i),
+                               onEditTime: () => _showTimePicker(context, controller, i),
+                               onEditPrep: () => _showPrepPicker(context, controller, i),
+                               onEditOutputs: () => _showOutputPicker(context, controller, i),
+                             ),
+                             StepHelperTray(
+                               onAddHelper: (type) {
+                                 if (type == 'heat') _showHeatPicker(context, controller, i);
+                                 if (type == 'time') _showTimePicker(context, controller, i);
+                                 if (type == 'prep') _showPrepPicker(context, controller, i);
+                                 if (type == 'output') _showOutputPicker(context, controller, i);
+                               }
+                             ),
+                             const SizedBox(height: 16),
+                           ],
                          ),
-                         // Simplification: Keeping tray visible for active step or based on logic would be better
-                         // For now, always visible to allow easy adding.
-                         StepHelperTray(
-                           onAddHelper: (type) {
-                             if (type == 'heat') controller.addHelper(i, temp: "Medium Heat");
-                             if (type == 'time') controller.addHelper(i, time: "10 min");
-                             if (type == 'prep') controller.addHelper(i, prep: "Chop");
-                           }
-                         ),
-                         const SizedBox(height: 16),
-                       ],
-                     ),
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: QuickAddBar(
-                hint: "Add step (paste list OK)",
-                onSubmitted: (val) => controller.addStep(text: val),
+                    ),
+                  ),
+                  
+                  // Manual Add Row Button
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        onPressed: () => controller.addStep(),
+                        icon: const Icon(Icons.add, size: 18),
+                        label: const Text("Add Another Step Row"),
+                        style: TextButton.styleFrom(
+                          foregroundColor: ColorTokens.inkSecondary,
+                        ),
+                      ),
+                    ),
+                  ),
+
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: QuickAddBar(
+                      hint: "Bulk add (paste list)",
+                      onSubmitted: (val) => controller.addStep(text: val),
+                    ),
+                  ),
+                ],
               ),
             ),
             
             const SizedBox(height: 24),
 
-            // Settings Zone
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+            // 4. Cook Settings
+            _buildInputSection(
+              title: "Cook Settings",
               child: CookSettingsZone(
                 draft: draft,
                 onServingsChanged: controller.updateServings,
@@ -175,7 +288,7 @@ class _RecipeAssemblyScreenState extends State<RecipeAssemblyScreen> {
                      context: context,
                      backgroundColor: Colors.transparent,
                      builder: (_) => FirstTimeCookSheet(
-                       onAddOvenTemp: () {}, // Logic to add helper or note
+                       onAddOvenTemp: () {},
                        onAddTimeHint: () {},
                        onAddWatchOut: () {},
                      ),
@@ -185,17 +298,52 @@ class _RecipeAssemblyScreenState extends State<RecipeAssemblyScreen> {
                 label: const Text("Make this easier for a first-timer?"),
               ),
             ),
+            
+            const SizedBox(height: 32),
+            
+            // Organization Card (Collapsible)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16.0),
+              child: OrganizationCard(
+                categories: draft.categories,
+                tags: draft.tags,
+                onEditCategories: () => _showCategoryPicker(context, controller),
+                onEditTags: () => _showTagPicker(context, controller),
+              ),
+            ),
 
             const SizedBox(height: 32),
             
-            // Save/Done (Though autosave handles it)
+            // Feedback Request Button (New)
+            Center(
+              child: OutlinedButton.icon(
+                onPressed: () {
+                   // Stub for Feedback Request
+                   ScaffoldMessenger.of(context).showSnackBar(
+                     const SnackBar(content: Text("Feedback request sent to group! (Stub)"))
+                   );
+                },
+                icon: const Icon(Icons.comment_outlined),
+                label: const Text("Ask group for feedback"),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: ColorTokens.brandPrimary,
+                  side: const BorderSide(color: ColorTokens.brandPrimary),
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 32),
+            
+            // Save/Done
             Center(
               child: Text(CopyPrimitives.saved, style: TypeTokens.reassurance),
             )
           ],
-        ),
-      ),
-    );
+        ), // Column
+      ), // SingleChildScrollView
+      ), // Scaffold
+    ); // PopScope
   }
 
   void _deleteIngredient(BuildContext context, RecipeDraftController controller, int index) {
@@ -223,5 +371,131 @@ class _RecipeAssemblyScreenState extends State<RecipeAssemblyScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
       child: Text(title, style: TypeTokens.heading.copyWith(fontSize: 20)),
     );
+  }
+
+  void _showHeatPicker(BuildContext context, RecipeDraftController controller, int index) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => HeatPickerSheet(
+        initialData: controller.draft.steps[index].heat,
+        ingredients: controller.draft.ingredients,
+        steps: controller.draft.steps,
+        stepIndex: index,
+        onSave: (data) {
+          controller.updateStepHeat(index, data);
+          Navigator.pop(context);
+        },
+      ),
+    );
+  }
+
+  void _showTimePicker(BuildContext context, RecipeDraftController controller, int index) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => TimePickerSheet(
+        initialData: controller.draft.steps[index].timer,
+        onSave: (data) {
+          controller.updateStepTime(index, data);
+          Navigator.pop(context);
+        },
+      ),
+    );
+  }
+
+  void _showPrepPicker(BuildContext context, RecipeDraftController controller, int index) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => PrepPickerSheet(
+        initialData: controller.draft.steps[index].prep,
+        ingredients: controller.draft.ingredients,
+        steps: controller.draft.steps,
+        stepIndex: index,
+        onSave: (data) {
+          controller.updateStepPrep(index, data);
+          Navigator.pop(context);
+        },
+      ),
+    );
+  }
+
+  void _showCategoryPicker(BuildContext context, RecipeDraftController controller) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => CategoryPickerSheet(
+        selected: controller.draft.categories,
+        groupId: null, // TODO: Pass group context if available
+        onSave: (cats) {
+          controller.updateCategories(cats);
+          Navigator.pop(context);
+        },
+      ),
+    );
+  }
+  
+  Widget _buildInputSection({required String title, required Widget child}) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSectionHeader(title),
+        child,
+      ],
+    );
+  }
+
+  void _showTagPicker(BuildContext context, RecipeDraftController controller) {
+     showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => TagPickerSheet(
+        selected: controller.draft.tags,
+        groupId: null, // TODO: Pass group context if available
+        onSave: (tags) {
+          controller.updateTags(tags);
+          Navigator.pop(context);
+        },
+      ),
+    );
+  }
+
+  void _showOutputPicker(BuildContext context, RecipeDraftController controller, int index) {
+     // Simple dialog for editing outputs (comma separated for MVP speed)
+     final current = controller.draft.steps[index].outputs.join(", ");
+     final textCtrl = TextEditingController(text: current);
+     
+     showDialog(
+       context: context,
+       builder: (ctx) => AlertDialog(
+         title: const Text("Edit Outputs"),
+         content: Column(
+           mainAxisSize: MainAxisSize.min,
+           children: [
+             const Text("What does this step produce? (e.g. 'chopped onions', 'dough')"),
+             TextField(
+               controller: textCtrl,
+               decoration: const InputDecoration(hintText: "Separate multiple with commas"),
+             ),
+           ],
+         ),
+         actions: [
+           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text("Cancel")),
+           TextButton(onPressed: () {
+              final val = textCtrl.text;
+              final list = val.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+              controller.updateStepOutputs(index, list);
+              Navigator.pop(ctx);
+           }, child: const Text("Save")),
+         ],
+       )
+     );
   }
 }

@@ -3,9 +3,11 @@ import 'package:provider/provider.dart';
 import 'package:cookie_bookie/theme/color_tokens.dart';
 import 'package:cookie_bookie/theme/type_tokens.dart';
 import 'package:cookie_bookie/shared/state/user_state.dart';
+import 'package:cookie_bookie/features/avatar/models/avatar_config.dart';
 import 'package:cookie_bookie/features/me/widgets/kitchen_corner_widget.dart';
 import 'package:cookie_bookie/features/export/screens/export_options_sheet.dart';
-import 'package:cookie_bookie/shared/widgets/avatar_display.dart';
+import 'package:cookie_bookie/features/avatar/rendering/avatar_widget.dart';
+import 'package:cookie_bookie/features/avatar/screens/avatar_customizer_sheet.dart';
 
 class MeScreen extends StatelessWidget {
   const MeScreen({super.key});
@@ -19,10 +21,19 @@ class MeScreen extends StatelessWidget {
       child: Column(
         children: [
           // Profile Header
-          if (userState.avatarConfig.isNotEmpty)
-            AvatarDisplay(config: userState.avatarConfig, size: 140)
-          else
-            const Icon(Icons.face_outlined, size: 64, color: ColorTokens.inkMuted),
+          GestureDetector(
+            onTap: () => _openEditor(context, userState.avatarConfig),
+            child: AvatarWidget(
+              config: userState.avatarConfig, 
+              width: 140, 
+              height: 210,
+              backgroundColor: Colors.transparent, // Or ColorTokens.surfaceSecondary
+            ),
+          ),
+          TextButton(
+             onPressed: () => _openEditor(context, userState.avatarConfig),
+             child: const Text("Edit Avatar"),
+          ),
           
           const SizedBox(height: 24),
           Text(userState.displayName ?? "Chef", style: TypeTokens.heading),
@@ -68,6 +79,20 @@ class MeScreen extends StatelessWidget {
       child: Align(
          alignment: Alignment.centerLeft,
          child: Text(title, style: TypeTokens.label.copyWith(color: ColorTokens.inkMuted)),
+      ),
+    );
+  }
+
+  void _openEditor(BuildContext context, AvatarConfig config) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => AvatarEditorSheet(
+        initialConfig: config,
+        onChanged: (newConfig) {
+          context.read<UserState>().updateAvatar(newConfig);
+        },
       ),
     );
   }

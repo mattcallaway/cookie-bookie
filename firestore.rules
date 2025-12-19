@@ -31,12 +31,30 @@ service cloud.firestore {
       allow update, delete: if isOwner(userId);
       allow read: if isAuthenticated(); // Allow others to read basic profile (e.g. for members list)
       
+      
+      // Personal Tags
+      match /tags/{tagId} {
+         // Owner can read their own tags.
+         // 'system' tags are readable by everyone (for seeding/suggestions).
+         allow read: if isOwner(userId) || userId == 'system';
+         
+         // Only owner can write their own tags.
+         allow write: if isOwner(userId);
+      }
+
       // Milestones Subcollection
       match /milestones/{milestoneId} {
          allow read: if isAuthenticated();
          // Only server should write ideally, but for MVP client-side allowed if owner
          allow write: if isOwner(userId); 
       }
+    }
+    
+    // --- Categories (Global/Shared) ---
+    // /categories/{catId}
+    match /categories/{catId} {
+       allow read: if isAuthenticated();
+       allow write: if false; // Locked to Admins/System
     }
 
     // --- Recipes Collection ---
@@ -63,6 +81,12 @@ service cloud.firestore {
        allow create: if isAuthenticated();
        allow read: if isAuthenticated(); // Simpler than checking array membership for now
        allow update: if isAuthenticated(); // Need to refine to members only
+       
+       // Group Tag Index (Aggregated view)
+       match /tag_index/{tag} {
+          allow read: if isAuthenticated(); // Members only ideally
+          allow write: if false; // Cloud Function managed
+       }
     }
 
     // --- Shares Collection ---
@@ -85,6 +109,22 @@ service cloud.firestore {
        allow read: if isAuthenticated();
        allow create: if isAuthenticated(); // Client-side awarding allowed for MVP
        allow update, delete: if false; // Immutable ledger
+    }
+    // --- Usernames Reservation ---
+    // /usernames/{username}
+    match /usernames/{username} {
+       allow read: if isAuthenticated(); // Check availability
+       
+       // Only allow creation if it doesn't exist (claim) and uid matches auth
+       allow create: if isAuthenticated() 
+                     && request.resource.data.uid == request.auth.uid; 
+                     // Implicitly, 'create' fails if doc exists, but we rely on transactions or 'get' in app.
+                     // A strict uniqueness rule would be:
+                     // allow create: if isAuthenticated() && !exists(/databases/$(database)/documents/usernames/$(username));
+                     // But create implies new doc.
+       
+       // No update/delete for MVP (handles are permanent)
+       allow update, delete: if false; 
     }
   }
 }

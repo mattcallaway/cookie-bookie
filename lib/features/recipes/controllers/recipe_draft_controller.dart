@@ -1,6 +1,10 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cookie_bookie/features/recipes/models/recipe_draft.dart';
+import 'package:cookie_bookie/features/recipes/models/recipe.dart';
+import 'package:cookie_bookie/features/recipes/repositories/recipe_repository.dart';
+import 'package:cookie_bookie/features/organization/models/vocab_models.dart';
 
 enum SaveStatus { saved, saving, unsaved }
 
@@ -12,8 +16,15 @@ class RecipeDraftController extends ChangeNotifier {
   // Undo Stack (Simplified: just last 10 snapshots)
   final List<RecipeDraft> _undoStack = [];
   
-  RecipeDraftController({RecipeDraft? draft}) 
-      : _draft = draft ?? RecipeDraft();
+  final RecipeRepository? _repository;
+  final String? _userId;
+  final String? _groupId;
+  
+  RecipeDraftController({RecipeDraft? draft, RecipeRepository? repository, String? userId, String? groupId}) 
+      : _draft = draft ?? RecipeDraft(),
+        _repository = repository,
+        _userId = userId,
+        _groupId = groupId;
 
   RecipeDraft get draft => _draft;
   SaveStatus get saveStatus => _saveStatus;
@@ -41,16 +52,19 @@ class RecipeDraftController extends ChangeNotifier {
     _mutate(() => _draft.title = newTitle);
   }
 
+  Timer? _autoAppendTimer;
+
   // --- Ingredient Actions ---
   
   void updateIngredient(int index, String text) {
     if (index < 0 || index >= _draft.ingredients.length) return;
-    // Don't push undo for every character, maybe? 
-    // Ideally debounce undo snapshotting for text entry, but for now we'll just mutate 
-    // and rely on autosave. Undo for text is usually handled by the OS/TextField.
-    // So we WON'T push undo here, just mark dirty.
     _draft.ingredients[index].text = text;
     _markDirty();
+    
+    // Auto-append if last row modified & non-empty
+    if (index == _draft.ingredients.length - 1 && text.trim().isNotEmpty) {
+      _scheduleAutoAppend(isIngredient: true);
+    }
   }
   
   void addIngredient({String text = ''}) {
@@ -65,12 +79,18 @@ class RecipeDraftController extends ChangeNotifier {
       for (final line in lines) {
          _draft.ingredients.add(IngredientDraft(text: line.trim()));
       }
+      // Ensure specific empty row at end? Optional.
     });
   }
   
   void removeIngredient(int index) {
     _mutate(() {
       _draft.ingredients.removeAt(index);
+      // Ensure at least one? Or 2? User requested 2 initially.
+      // If dropping below 1, maybe add one back?
+      if (_draft.ingredients.isEmpty) {
+        _draft.ingredients.add(IngredientDraft());
+      }
     });
   }
   
@@ -90,6 +110,10 @@ class RecipeDraftController extends ChangeNotifier {
     if (index < 0 || index >= _draft.steps.length) return;
     _draft.steps[index].text = text;
     _markDirty();
+    
+    if (index == _draft.steps.length - 1 && text.trim().isNotEmpty) {
+      _scheduleAutoAppend(isIngredient: false);
+    }
   }
   
   void addStep({String text = ''}) {
@@ -101,6 +125,9 @@ class RecipeDraftController extends ChangeNotifier {
   void removeStep(int index) {
     _mutate(() {
       _draft.steps.removeAt(index);
+      if (_draft.steps.isEmpty) {
+        _draft.steps.add(StepDraft());
+      }
     });
   }
 
@@ -115,29 +142,57 @@ class RecipeDraftController extends ChangeNotifier {
   }
   
   // Helpers
-  void addHelper(int stepIndex, {String? temp, String? time, String? prep}) {
+  void updateStepHeat(int stepIndex, HeatData data) {
+    _mutate(() {
+      _draft.steps[stepIndex].heat = data;
+    });
+  }
+
+  void updateStepTime(int stepIndex, TimeData data) {
+    _mutate(() {
+      _draft.steps[stepIndex].timer = data;
+    });
+  }
+  
+  void updateStepPrep(int stepIndex, PrepData prep) {
+     if (stepIndex < 0 || stepIndex >= _draft.steps.length) return;
+     
+     // Populate snapshot for display
+     if (!prep.isCustomIngredient && prep.ingredientId != null) {
+       final ing = _draft.ingredients.firstWhere((i) => i.id == prep.ingredientId, orElse: () => IngredientDraft(text: ''));
+       if (ing.text.isNotEmpty) {
+         prep.ingredientNameSnapshot = ing.text;
+       }
+     }
+     
      _mutate(() {
-       final step = _draft.steps[stepIndex];
-       // We replace specific helpers if provided, nulls are ignored (not cleared)
-       if (temp != null) _draft.steps[stepIndex] = StepDraft(
-         id: step.id, text: step.text,
-         timerDuration: step.timerDuration,
-         prepAction: step.prepAction,
-         heatLevel: temp
-       );
-       // Re-fetch in case we just replaced it
-       final s2 = _draft.steps[stepIndex];
-       if (time != null) _draft.steps[stepIndex] = StepDraft(
-         id: s2.id, text: s2.text,
-         heatLevel: s2.heatLevel,
-         prepAction: s2.prepAction,
-         timerDuration: time
-       );
-        // And so on. This replace logic is a bit rigid due to immutability mixed with list access.
-        // Better: Mutable models or CopyWith on StepDraft.
-        // Let's use CopyWith which we forgot to define on StepDraft properly in the model file?
-        // Ah, I did add copy() but not copyWith(). I'll hack it for now by creating new object.
+       _draft.steps[stepIndex].prep = prep;
+       // Also clear legacy simple string if using rich data
+       _draft.steps[stepIndex].prepAction = null;
      });
+  }
+
+  void updateStepOutputs(int stepIndex, List<String> outputs) {
+    if (stepIndex < 0 || stepIndex >= _draft.steps.length) return;
+    _mutate(() {
+      _draft.steps[stepIndex].outputs = outputs;
+    });
+  }
+
+  void _scheduleAutoAppend({required bool isIngredient}) {
+    _autoAppendTimer?.cancel();
+    _autoAppendTimer = Timer(const Duration(milliseconds: 600), () {
+       if (isIngredient) {
+         // Verify last is still non-empty
+         if (_draft.ingredients.isNotEmpty && _draft.ingredients.last.text.trim().isNotEmpty) {
+           addIngredient();
+         }
+       } else {
+         if (_draft.steps.isNotEmpty && _draft.steps.last.text.trim().isNotEmpty) {
+           addStep();
+         }
+       }
+    });
   }
 
 
@@ -162,7 +217,15 @@ class RecipeDraftController extends ChangeNotifier {
     });
   }
 
-  // --- Internal ---
+
+  
+  void updateCategories(List<CategoryRef> categories) {
+    _mutate(() => _draft.categories = categories);
+  }
+  
+  void updateTags(List<TagRef> tags) {
+    _mutate(() => _draft.tags = tags);
+  }
 
   void _mutate(VoidCallback action) {
     _pushUndoState();
@@ -176,11 +239,164 @@ class RecipeDraftController extends ChangeNotifier {
     _triggerAutosave();
   }
 
+
+
+  bool get hasUnsavedChanges => _saveStatus != SaveStatus.saved;
+
+  String? validate() {
+    if (_draft.title.trim().isEmpty) return "Please enter a recipe title";
+    if (_draft.ingredients.where((i) => i.text.isNotEmpty).isEmpty) return "Add at least one ingredient";
+    if (_draft.steps.where((s) => s.text.isNotEmpty).isEmpty) return "Add at least one step";
+    return null;
+  }
+
+  Future<bool> saveManual() async {
+    final error = validate();
+    if (error != null) {
+      // Caller handles showing error
+      return false; 
+    }
+    
+    _saveStatus = SaveStatus.saving;
+    notifyListeners();
+    
+    await _saveToFirestore();
+    
+    if (_saveStatus == SaveStatus.unsaved) return false;
+    
+    _saveStatus = SaveStatus.saved;
+    notifyListeners();
+    return true;
+  }
+
+  Future<void> _saveToFirestore() async {
+    if (_repository == null || _userId == null) return;
+
+    // Parse simple ints
+    int prep = 0;
+    try { prep = int.parse(_draft.prepTime?.replaceAll(RegExp(r'[^0-9]'), '') ?? '0'); } catch (_) {}
+    int cook = 0;
+    try { cook = int.parse(_draft.cookTime?.replaceAll(RegExp(r'[^0-9]'), '') ?? '0'); } catch (_) {}
+    int yieldAmt = _draft.servings;
+    
+    // Map Ingredients
+    final ingredientsMap = _draft.ingredients
+        .where((i) => i.text.isNotEmpty)
+        .map((i) => {
+          'id': i.id,
+          'text': i.text,
+          'amount': i.amount,
+          'prepNote': i.prepNote,
+          'isHeader': i.isHeader,
+        }).toList();
+
+    // Map Steps
+    final stepsMap = _draft.steps
+        .where((s) => s.text.isNotEmpty)
+        .map((s) => {
+          'id': s.id,
+          'text': s.text,
+          
+          // Rich Data
+          'heat': s.heat == null ? null : {
+             'temperature': s.heat!.temperature,
+             'unit': s.heat!.unit,
+             'method': s.heat!.method,
+             'category': s.heat!.category,
+             'isCustom': s.heat!.isCustom,
+             'appliesToIngredients': s.heat!.appliesToIngredients,
+             'appliesToOutputs': s.heat!.appliesToOutputs.map((e) => e.toMap()).toList(),
+             'appliesToCustom': s.heat!.appliesToCustom,
+          },
+          'timer': s.timer == null ? null : {
+             'durationSeconds': s.timer!.durationSeconds,
+             'condition': s.timer!.condition,
+             'note': s.timer!.note,
+             'isCondition': s.timer!.isCondition,
+          },
+          'prep': s.prep == null ? null : {
+             'ingredientId': s.prep!.ingredientId,
+             'ingredientCustom': s.prep!.ingredientCustom,
+             'action': s.prep!.action,
+             'actionCustom': s.prep!.actionCustom,
+             'details': s.prep!.details,
+             'notes': s.prep!.notes,
+             'isCustomIngredient': s.prep!.isCustomIngredient,
+             'isCustomAction': s.prep!.isCustomAction,
+             // Persist snapshot in case ingredient is deleted later
+             'ingredientNameSnapshot': s.prep!.ingredientNameSnapshot, 
+             
+             // Multi-Ref
+             'appliesToIngredients': s.prep!.appliesToIngredients,
+             'appliesToOutputs': s.prep!.appliesToOutputs.map((e) => e.toMap()).toList(),
+             'appliesToCustom': s.prep!.appliesToCustom,
+          },
+          'outputs': s.outputs,
+          
+          // Legacy Fallbacks
+          'timerDuration': s.timerDuration,
+          'heatLevel': s.heatLevel,
+          'prepAction': s.prepAction,
+        }).toList();
+
+    // Construct Recipe Object
+    // Note: We need to import Recipe model to do this properly or use dynamic map if imports are restricted in this tool usage context.
+    // Assuming imports are valid.
+    
+    try {
+       final recipe = Recipe(
+         id: _draft.id,
+         ownerId: _userId!,
+         title: _draft.title,
+         description: _draft.notes,
+         yieldAmount: yieldAmt,
+         yieldUnit: 'servings',
+         prepTimeMinutes: prep,
+         cookTimeMinutes: cook,
+         ovenTemp: 350, // Default
+         ovenUnit: 'F',
+         ingredients: ingredientsMap,
+         steps: stepsMap,
+         categories: _draft.categories.map((c) => c.toMap()).toList(),
+         tags: _draft.tags.map((t) => t.toMap()).toList(),
+         createdAt: DateTime.now(), 
+         updatedAt: DateTime.now(),
+       );
+       
+       await _repository!.createRecipe(recipe);
+       
+    } catch (e) {
+       debugPrint("Save failed: $e");
+       _saveStatus = SaveStatus.unsaved;
+       notifyListeners();
+    }
+  }
+
   void _triggerAutosave() {
     _autosaveTimer?.cancel();
-    _autosaveTimer = Timer(const Duration(milliseconds: 600), () {
+    _autosaveTimer = Timer(const Duration(milliseconds: 1500), () { // Increased debounce for network
+      _savedToCloud();
+    });
+  }
+
+  bool _isDisposed = false;
+
+  @override
+  void dispose() {
+    _autosaveTimer?.cancel();
+    _isDisposed = true;
+    super.dispose();
+  }
+
+  Future<void> _savedToCloud() async {
+      if (_isDisposed) return;
+      _saveStatus = SaveStatus.saving;
+      notifyListeners();
+      
+      await _saveToFirestore();
+      
+      if (_isDisposed) return;
       _saveStatus = SaveStatus.saved;
       notifyListeners();
-    });
   }
 }

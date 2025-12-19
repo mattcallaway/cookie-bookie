@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:cookie_bookie/shared/state/user_state.dart';
 import 'package:cookie_bookie/theme/type_tokens.dart';
 import 'package:cookie_bookie/shared/widgets/primary_button.dart';
+import 'package:cookie_bookie/features/auth/screens/forgot_password_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -15,12 +16,31 @@ class _LoginScreenState extends State<LoginScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
 
-  void _onLogin() {
-    context.read<UserState>().login(_emailController.text, _passwordController.text);
-    // UserState listener in AppWrapper will handle routing to Home since isFirstRun is likely false for returning users
-    // But for this flow, we might assume they are "returning" so we just pop back or let the state change trigger the switch.
-    // However, since WelcomeScreen is outside the AppWrapper logic (conceptually), we need to close these screens.
-    // Actually, AppWrapper replaces the whole tree. So we don't need to pop if wrapper rebuilds.
+  bool _isLoading = false;
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _onLogin() async {
+    setState(() => _isLoading = true);
+    
+    try {
+      await context.read<UserState>().login(_emailController.text, _passwordController.text);
+      if (!mounted) return;
+      // Success! Pop back to let AppWrapper handle the flow (it will switch to ScaffoldShell/AvatarSetup)
+      Navigator.pop(context);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text("Login Failed: $e")),
+      );
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   @override
@@ -40,17 +60,29 @@ class _LoginScreenState extends State<LoginScreen> {
             TextField(
               controller: _emailController,
               decoration: const InputDecoration(labelText: "Email"),
+              enabled: !_isLoading,
             ),
             const SizedBox(height: 16),
             TextField(
               controller: _passwordController,
               obscureText: true,
               decoration: const InputDecoration(labelText: "Password"),
+              enabled: !_isLoading,
             ),
-            const SizedBox(height: 32),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const ForgotPasswordScreen()),
+                ),
+                child: const Text("Forgot Password?"),
+              ),
+            ),
+            const SizedBox(height: 24),
             PrimaryButton(
-              label: "Log In",
-              onPressed: _onLogin,
+              label: _isLoading ? "Logging in..." : "Log In",
+              onPressed: _isLoading ? null : _onLogin,
             ),
           ],
         ),

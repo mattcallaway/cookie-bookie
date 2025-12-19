@@ -5,6 +5,8 @@ import 'package:cookie_bookie/shared/widgets/primary_button.dart';
 import 'package:cookie_bookie/shared/widgets/secondary_button.dart';
 import 'package:cookie_bookie/features/auth/screens/signup_screen.dart';
 import 'package:cookie_bookie/features/auth/screens/login_screen.dart';
+import 'package:provider/provider.dart';
+import 'package:cookie_bookie/shared/state/user_state.dart';
 
 class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({super.key});
@@ -52,6 +54,15 @@ class WelcomeScreen extends StatelessWidget {
                     MaterialPageRoute(builder: (context) => const LoginScreen()),
                   );
                 },
+              ),
+              const SizedBox(height: 16),
+              TextButton(
+                onPressed: () {
+                    // Bypass network entirely for dev/testing
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Entering Offline Dev Mode...")));
+                    context.read<UserState>().loginDevMode();
+                },
+                child: const Text("Enter Offline Mode", style: TextStyle(color: ColorTokens.inkMuted)),
               ),
               const SizedBox(height: 24),
             ],

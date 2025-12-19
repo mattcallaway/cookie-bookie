@@ -39,27 +39,33 @@ class FeedbackRepository extends ChangeNotifier {
      final query = await _firestore.collection('feedback')
         .where('targetId', isEqualTo: targetId)
         .where('actorUserId', isEqualTo: actorUserId)
-        .where('type', isEqualTo: FeedbackType.helpful.index)
         .get();
 
-     if (query.docs.isNotEmpty) {
+     // Find existing 'Helpful' vote (handle both int and String legacy)
+     final existingDocs = query.docs.where((doc) {
+        final data = doc.data();
+        final typeVal = data['type'];
+        if (typeVal is int) return typeVal == FeedbackType.helpful.index;
+        if (typeVal is String) return typeVal == FeedbackType.helpful.name;
+        return false;
+     }).toList();
+
+     if (existingDocs.isNotEmpty) {
         // Toggle OFF: delete
-        for (var doc in query.docs) {
+        for (var doc in existingDocs) {
            await doc.reference.delete();
         }
-        // Ideally remove points too? MVP: Points are permanent for now (Calm).
      } else {
         // Toggle ON
         await _firestore.collection('feedback').add({
-           'type': FeedbackType.helpful.index,
-           'targetType': targetType.index,
+           'type': FeedbackType.helpful.name, // Store as String
+           'targetType': targetType.name, // Store as String
            'targetId': targetId,
            'actorUserId': actorUserId,
            'createdAt': FieldValue.serverTimestamp()
         });
         
         // Award points to AUTHOR
-        // Note: Client-side logic for MVP, insecure but functional.
         await _credRepo.addEntry(userId: targetAuthorId, reason: KitchenCredReason.noteHelpful);
      }
   }
@@ -76,11 +82,24 @@ class FeedbackRepository extends ChangeNotifier {
       final data = doc.data() as Map<String, dynamic>;
       return FeedbackEvent(
         id: doc.id,
-        type: FeedbackType.values[data['type']],
-        targetType: FeedbackTargetType.values[data['targetType']],
+        type: _parseEnum(data['type'], FeedbackType.values),
+        targetType: _parseEnum(data['targetType'], FeedbackTargetType.values),
         targetId: data['targetId'],
         actorUserId: data['actorUserId'],
         createdAt: (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now()
       );
+  }
+
+  T _parseEnum<T extends Enum>(dynamic value, List<T> values) {
+    if (value is int) {
+      if (value >= 0 && value < values.length) return values[value];
+    } else if (value is String) {
+      try {
+        return values.byName(value);
+      } catch (_) {
+        // Fallback or ignore
+      }
+    }
+    return values.first; // Default fallback
   }
 }
